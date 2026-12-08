@@ -104,6 +104,8 @@ def load_settings(
     root = project_root or PROJECT_ROOT
     dotenv_path = Path(env_file) if env_file is not None else root / ".env"
     if dotenv_path.is_file():
+        if os.environ.get("GEMINI_API_KEY", "").strip() == "":
+            os.environ.pop("GEMINI_API_KEY", None)
         load_dotenv(dotenv_path=dotenv_path, override=False)
 
     raw_key = os.getenv("GEMINI_API_KEY", "").strip()
