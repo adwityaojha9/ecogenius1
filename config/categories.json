@@ -1,0 +1,41 @@
+{
+  "_comment": "Configurable 7 waste categories and recyclability policy. Replace Category_1..Category_7 with your final 7 category names, optional descriptions, and set 'recyclable' to true, false, or null (undetermined).",
+  "fallback_category": "unknown",
+  "categories": [
+    {
+      "name": "Category_1",
+      "description": "Placeholder slot 1 — replace with your 1st final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_2",
+      "description": "Placeholder slot 2 — replace with your 2nd final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_3",
+      "description": "Placeholder slot 3 — replace with your 3rd final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_4",
+      "description": "Placeholder slot 4 — replace with your 4th final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_5",
+      "description": "Placeholder slot 5 — replace with your 5th final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_6",
+      "description": "Placeholder slot 6 — replace with your 6th final waste category.",
+      "recyclable": null
+    },
+    {
+      "name": "Category_7",
+      "description": "Placeholder slot 7 — replace with your 7th final waste category.",
+      "recyclable": null
+    }
+  ]
+}

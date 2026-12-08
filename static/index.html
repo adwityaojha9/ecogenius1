@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Waste Classifier</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    header p { margin: 0; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    button, label.btn {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.92rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.primary { background: var(--good); color: #052e16; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    .stage {
+      position: relative;
+      width: 100%;
+      background: #020617;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      min-height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .placeholder {
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+      padding: 20px;
+    }
+    canvas, video {
+      max-width: 100%;
+      max-height: 460px;
+      display: block;
+    }
+    .hidden { display: none !important; }
+    .status-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 24px;
+    }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status { font-size: 0.9rem; color: var(--muted); }
+    .status.error { color: var(--bad); }
+    .status.ok { color: var(--good); }
+    .section-title { margin: 0 0 10px; font-size: 1.05rem; }
+    .items-list {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .item-card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 4px;
+    }
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .badge.recyclable { color: var(--good); border-color: rgba(34, 197, 94, 0.4); }
+    .badge.non-recyclable { color: var(--bad); border-color: rgba(239, 68, 68, 0.4); }
+    .badge.undetermined { color: var(--warn); border-color: rgba(245, 158, 11, 0.4); }
+    pre {
+      margin: 0;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      overflow: auto;
+      max-height: 320px;
+      font-size: 0.84rem;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-size: 0.78rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Waste Classification</h1>
+      <p>Upload a waste image or capture a live camera frame, preview it, and click Analyze.</p>
+      <div id="categoriesBar" class="chips"></div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="controls">
+          <label class="btn" for="fileInput">Upload Image</label>
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" />
+          <button id="startCamBtn" class="secondary" type="button">Start Camera</button>
+          <button id="captureBtn" class="hidden" type="button">Capture Frame</button>
+          <button id="stopCamBtn" class="secondary hidden" type="button">Stop Camera</button>
+          <button id="analyzeBtn" class="primary" type="button" disabled>Analyze</button>
+        </div>
+
+        <div class="stage">
+          <div id="placeholder" class="placeholder">No image selected. Upload a photo or start your camera.</div>
+          <video id="video" class="hidden" autoplay playsinline></video>
+          <canvas id="canvas" class="hidden"></canvas>
+        </div>
+
+        <div class="status-row">
+          <div id="spinner" class="spinner hidden" aria-hidden="true"></div>
+          <div id="status" class="status">Ready.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">Detected Objects</h2>
+        <div id="itemsList" class="items-list">
+          <div class="placeholder" style="padding: 10px 0;">No analysis run yet.</div>
+        </div>
+
+        <h2 class="section-title">Structured JSON Response</h2>
+        <pre id="jsonOutput">{ "items": [] }</pre>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const MAX_PROCESSED_DIMENSION = 1280;
+
+    const fileInput = document.getElementById("fileInput");
+    const startCamBtn = document.getElementById("startCamBtn");
+    const captureBtn = document.getElementById("captureBtn");
+    const stopCamBtn = document.getElementById("stopCamBtn");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const placeholder = document.getElementById("placeholder");
+    const spinner = document.getElementById("spinner");
+    const statusEl = document.getElementById("status");
+    const itemsList = document.getElementById("itemsList");
+    const jsonOutput = document.getElementById("jsonOutput");
+    const categoriesBar = document.getElementById("categoriesBar");
+
+    let activeStream = null;
+    let pendingUploadFile = null;
+    let pendingDataUrl = null;
+    let previewSourceImage = null;
+
+    function setProcessing(isProcessing, text = "", type = "") {
+      spinner.classList.toggle("hidden", !isProcessing);
+      analyzeBtn.disabled = isProcessing || (!pendingUploadFile && !pendingDataUrl);
+      statusEl.textContent = text;
+      statusEl.className = "status" + (type ? " " + type : "");
+    }
+
+    async function loadCategories() {
+      try {
+        const res = await fetch("/api/categories");
+        if (!res.ok) return;
+        const data = await res.json();
+        categoriesBar.innerHTML = "";
+        for (const cat of data.categories || []) {
+          const span = document.createElement("span");
+          span.className = "chip";
+          span.textContent = cat.name;
+          categoriesBar.appendChild(span);
+        }
+      } catch (_) {}
+    }
+
+    function computeProcessedSize(naturalWidth, naturalHeight) {
+      const largest = Math.max(naturalWidth, naturalHeight);
+      if (largest <= MAX_PROCESSED_DIMENSION) {
+        return { width: naturalWidth, height: naturalHeight };
+      }
+      const scale = MAX_PROCESSED_DIMENSION / largest;
+      return {
+        width: Math.max(1, Math.round(naturalWidth * scale)),
+        height: Math.max(1, Math.round(naturalHeight * scale)),
+      };
+    }
+
+    function renderCanvasWithBoxes(imgSource, items) {
+      const rawW = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width;
+      const rawH = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height;
+      const { width, height } = computeProcessedSize(rawW, rawH);
+
+      canvas.width = width;
+      canvas.height = height;
+      ctx.drawImage(imgSource, 0, 0, width, height);
+
+      placeholder.classList.add("hidden");
+      canvas.classList.remove("hidden");
+
+      const lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.004));
+      const fontSize = Math.max(14, Math.round(Math.min(width, height) * 0.025));
+      ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+
+      for (const item of items) {
+        const box = item.bounding_box;
+        const color = item.category === "unknown"
+          ? "#f59e0b"
+          : (item.recyclable === true ? "#22c55e" : (item.recyclable === false ? "#ef4444" : "#38bdf8"));
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+        const caption = `${item.label} [${item.category}] ${(item.confidence * 100).toFixed(0)}%`;
+        const pad = 6;
+        const textWidth = ctx.measureText(caption).width;
+        const labelY = Math.max(fontSize + pad * 2, box.y);
+
+        ctx.fillStyle = color;
+        ctx.fillRect(box.x, labelY - fontSize - pad * 2, textWidth + pad * 2, fontSize + pad * 2);
+        ctx.fillStyle = "#020617";
+        ctx.fillText(caption, box.x + pad, labelY - pad);
+      }
+    }
+
+    function renderItemsList(items) {
+      itemsList.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "placeholder";
+        empty.style.padding = "10px 0";
+        empty.textContent = "No waste items detected.";
+        itemsList.appendChild(empty);
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement("div");
+        card.className = "item-card";
+
+        const header = document.createElement("div");
+        header.className = "item-header";
+
+        const title = document.createElement("span");
+        title.textContent = item.label;
+
+        const badge = document.createElement("span");
+        if (item.recyclable === true) {
+          badge.className = "badge recyclable";
+          badge.textContent = "Recyclable";
+        } else if (item.recyclable === false) {
+          badge.className = "badge non-recyclable";
+          badge.textContent = "Not Recyclable";
+        } else {
+          badge.className = "badge undetermined";
+          badge.textContent = "Recyclability: Unknown";
+        }
+
+        header.appendChild(title);
+        header.appendChild(badge);
+
+        const meta = document.createElement("div");
+        meta.className = "item-meta";
+        const box = item.bounding_box;
+        meta.textContent =
+          `Category: ${item.category} | Confidence: ${(item.confidence * 100).toFixed(1)}% | ` +
+          `Box: (${box.x}, ${box.y}, ${box.width}×${box.height})`;
+
+        card.appendChild(header);
+        card.appendChild(meta);
+        itemsList.appendChild(card);
+      }
+    }
+
+    function stopCamera() {
+      if (activeStream) {
+        for (const track of activeStream.getTracks()) track.stop();
+        activeStream = null;
+      }
+      video.srcObject = null;
+      video.classList.add("hidden");
+      captureBtn.classList.add("hidden");
+      stopCamBtn.classList.add("hidden");
+      startCamBtn.classList.remove("hidden");
+    }
+
+    fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      stopCamera();
+
+      pendingUploadFile = file;
+      pendingDataUrl = null;
+
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.src = objectUrl;
+      try {
+        await img.decode();
+        previewSourceImage = img;
+        renderCanvasWithBoxes(img, []);
+        renderItemsList([]);
+        jsonOutput.textContent = '{ "items": [] }';
+        setProcessing(false, `Preview ready (${file.name}). Click Analyze to classify.`);
+      } catch (_) {
+        previewSourceImage = null;
+        setProcessing(false, "Preview unavailable in browser, but you can still click Analyze.", "error");
+        analyzeBtn.disabled = false;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    });
+
+    startCamBtn.addEventListener("click", async () => {
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = activeStream;
+        placeholder.classList.add("hidden");
+        canvas.classList.add("hidden");
+        video.classList.remove("hidden");
+        captureBtn.classList.remove("hidden");
+        stopCamBtn.classList.remove("hidden");
+        startCamBtn.classList.add("hidden");
+        pendingUploadFile = null;
+        pendingDataUrl = null;
+        setProcessing(false, "Camera active. Click Capture Frame to preview.");
+      } catch (err) {
+        setProcessing(false, `Could not start camera: ${err.message}`, "error");
+      }
+    });
+
+    stopCamBtn.addEventListener("click", () => {
+      stopCamera();
+      if (!previewSourceImage) {
+        placeholder.classList.remove("hidden");
+      } else {
+        canvas.classList.remove("hidden");
+      }
+      setProcessing(false, "Camera stopped.");
+    });
+
+    captureBtn.addEventListener("click", async () => {
+      if (!video.videoWidth) return;
+      const { width, height } = computeProcessedSize(video.videoWidth, video.videoHeight);
+      canvas.width = width;
+      canvas.height = height;
+      ctx.drawImage(video, 0, 0, width, height);
+
+      pendingDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      pendingUploadFile = null;
+      stopCamera();
+
+      const snapshot = new Image();
+      snapshot.src = pendingDataUrl;
+      await snapshot.decode();
+      previewSourceImage = snapshot;
+      renderCanvasWithBoxes(snapshot, []);
+      renderItemsList([]);
+      jsonOutput.textContent = '{ "items": [] }';
+      setProcessing(false, "Camera frame captured. Click Analyze to classify.");
+    });
+
+    analyzeBtn.addEventListener("click", async () => {
+      if (!pendingUploadFile && !pendingDataUrl) return;
+
+      setProcessing(true, "Analyzing image with Gemini Vision...");
+      try {
+        let res;
+        if (pendingUploadFile) {
+          const formData = new FormData();
+          formData.append("file", pendingUploadFile);
+          res = await fetch("/api/classify", { method: "POST", body: formData });
+        } else {
+          res = await fetch("/api/classify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: pendingDataUrl }),
+          });
+        }
+
+        const payload = await res.json();
+        jsonOutput.textContent = JSON.stringify(payload, null, 2);
+
+        if (!res.ok) {
+          if (previewSourceImage) renderCanvasWithBoxes(previewSourceImage, []);
+          renderItemsList([]);
+          setProcessing(false, payload?.error?.message || "Classification failed.", "error");
+          return;
+        }
+
+        const items = payload.items || [];
+        if (previewSourceImage) renderCanvasWithBoxes(previewSourceImage, items);
+        renderItemsList(items);
+        setProcessing(false, `Detected ${items.length} waste item(s).`, "ok");
+      } catch (err) {
+        setProcessing(false, `Request failed: ${err.message}`, "error");
+      }
+    });
+
+    loadCategories();
+  </script>
+</body>
+</html>
